@@ -1586,3 +1586,20 @@ main {
     font-size: 1.18rem;
   }
 }
+
+/* Public repository names, links and topics can contain long unbroken strings. */
+[data-portfolio] .topbar-meta,
+[data-portfolio] .detail-cta-group {
+  flex-wrap: wrap;
+}
+
+[data-portfolio] .hero h2 {
+  max-width: 17ch;
+}
+
+[data-portfolio] .project-card,
+[data-portfolio] .detail-content,
+[data-portfolio] .signal-chip {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

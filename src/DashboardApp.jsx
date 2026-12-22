@@ -6,15 +6,19 @@ import { DetailPanel } from "./components/projects/DetailPanel.jsx";
 import { ProjectsBoard } from "./components/projects/ProjectsBoard.jsx";
 import { StatCard } from "./components/stats/StatCard.jsx";
 import { SyncStatus } from "./components/status/SyncStatus.jsx";
-import { insightRules, pageSizeOptions } from "./constants/dashboard.js";
+import { insightRules, pageSizeOptions, portfolioMode } from "./constants/dashboard.js";
 import { useProjectDetail } from "./hooks/useProjectDetail.js";
 import { useProjectFilters } from "./hooks/useProjectFilters.js";
 import { useProjectsDashboard } from "./hooks/useProjectsDashboard.js";
 import { useI18n } from "./i18n/i18n.jsx";
 import { localizeInsight } from "./i18n/project-labels.js";
 
+const visibleRules = portfolioMode
+  ? insightRules.filter((rule) => rule.tone !== "oportunidade")
+  : insightRules;
+
 export function DashboardApp({ user, onLogout, onDeleteAccount }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const filters = useProjectFilters();
   const dashboard = useProjectsDashboard({
     queryParams: filters.queryParams,
@@ -25,6 +29,7 @@ export function DashboardApp({ user, onLogout, onDeleteAccount }) {
     onFreshness: dashboard.setFreshness,
     onError: dashboard.setError,
   });
+  const collectedAt = dashboard.freshness?.last_collected_at;
   const totalPages = useMemo(
     () => Math.max(1, Math.ceil(dashboard.totalProjects / filters.pageSize)),
     [dashboard.totalProjects, filters.pageSize]
@@ -45,6 +50,16 @@ export function DashboardApp({ user, onLogout, onDeleteAccount }) {
   const statCards = useMemo(() => {
     if (!dashboard.stats) {
       return [];
+    }
+
+    if (portfolioMode) {
+      const { repositories_total, stars_total, language_total, average_score } = dashboard.stats;
+      return [
+        { label: t("dashboard.stats.repositoriesLabel"), value: repositories_total, note: t("portfolio.repositoriesNote") },
+        { label: t("portfolio.starsLabel"), value: stars_total.toLocaleString(locale), note: t("portfolio.starsNote") },
+        { label: t("portfolio.languagesLabel"), value: language_total, note: t("portfolio.languagesNote") },
+        { label: t("dashboard.stats.averageLabel"), value: average_score, note: t("portfolio.averageNote") },
+      ];
     }
 
     return [
@@ -72,10 +87,10 @@ export function DashboardApp({ user, onLogout, onDeleteAccount }) {
         }),
       },
     ];
-  }, [dashboard.stats, t]);
+  }, [dashboard.stats, locale, t]);
 
   return (
-    <div className="app page-shell">
+    <div className="app page-shell" data-portfolio={portfolioMode || undefined}>
       <div className="app__ambient app__ambient--a ambient ambient-a"></div>
       <div className="app__ambient app__ambient--b ambient ambient-b"></div>
 
@@ -86,8 +101,20 @@ export function DashboardApp({ user, onLogout, onDeleteAccount }) {
         </div>
         <div className="app__topbar-meta topbar-meta">
           <LanguageSelector className="language-selector--topbar" />
-          <SyncStatus freshness={dashboard.freshness} />
-          <span className="status-pill pill auth-user-pill">{user?.email}</span>
+          {portfolioMode ? (
+            collectedAt && (
+              <time className="status-pill pill" dateTime={collectedAt}>
+                {t("portfolio.collected", {
+                  date: new Date(collectedAt).toLocaleDateString(locale, { dateStyle: "medium", timeZone: "UTC" }),
+                })}
+              </time>
+            )
+          ) : (
+            <>
+              <SyncStatus freshness={dashboard.freshness} />
+              <span className="status-pill pill auth-user-pill">{user?.email}</span>
+            </>
+          )}
           <button
             className="ghost-button button button--ghost"
             type="button"
@@ -97,23 +124,36 @@ export function DashboardApp({ user, onLogout, onDeleteAccount }) {
               ? t("dashboard.topbar.showAll")
               : t("dashboard.topbar.showWatchlist")}
           </button>
-          <button
-            className="ghost-button button button--ghost"
-            type="button"
-            onClick={onLogout}
-          >
-            {t("dashboard.topbar.logout")}
-          </button>
-          <a className="privacy-link" href="/privacy.html" target="_blank" rel="noreferrer">
-            {t("common.privacy")}
-          </a>
-          <button
-            className="ghost-button ghost-button--danger button button--ghost"
-            type="button"
-            onClick={handleDeleteAccount}
-          >
-            {t("dashboard.topbar.deleteAccount")}
-          </button>
+          {portfolioMode ? (
+            <a
+              className="privacy-link"
+              href="https://github.com/meyer-andre/gitscope"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t("portfolio.source")}
+            </a>
+          ) : (
+            <>
+              <button
+                className="ghost-button button button--ghost"
+                type="button"
+                onClick={onLogout}
+              >
+                {t("dashboard.topbar.logout")}
+              </button>
+              <a className="privacy-link" href="/privacy.html" target="_blank" rel="noreferrer">
+                {t("common.privacy")}
+              </a>
+              <button
+                className="ghost-button ghost-button--danger button button--ghost"
+                type="button"
+                onClick={handleDeleteAccount}
+              >
+                {t("dashboard.topbar.deleteAccount")}
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -252,7 +292,7 @@ export function DashboardApp({ user, onLogout, onDeleteAccount }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {insightRules.map((rule) => (
+                  {visibleRules.map((rule) => (
                     <tr key={rule.insight}>
                       <td>
                         <span className={`badge ${rule.tone}`}>

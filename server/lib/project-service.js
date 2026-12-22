@@ -103,14 +103,15 @@ function normalizeFilterList(value) {
  * @param {Set<string>} [watchlist]
  * @returns {ProjectSummary | null}
  */
-function buildProject(project, watchlist = new Set()) {
+export function buildProject(project, watchlist = new Set()) {
+  const snapshot = project.githubId != null;
   const analysis = analyzeRepository({
     repoName: project.name,
     fullName: `${project.owner}/${project.name}`,
     description: project.description,
     language: project.language,
     topics: project.topics || [],
-    readmeText: [
+    readmeText: snapshot ? "" : [
       `# ${project.name}`,
       project.description,
       ...(project.signals || []),
@@ -147,7 +148,7 @@ function buildProject(project, watchlist = new Set()) {
 
   return {
     id: project.id,
-    github_id: Math.abs(
+    github_id: project.githubId ?? Math.abs(
       [...project.id].reduce((sum, char) => sum * 31 + char.charCodeAt(0), 7)
     ),
     repo_name: project.name,
@@ -160,10 +161,10 @@ function buildProject(project, watchlist = new Set()) {
     stars_count: project.stars,
     forks_count: project.forks,
     open_issues_count: project.issues,
-    growth_7d: Math.max(1, Math.round(project.starGrowth30d * 0.35)),
+    growth_7d: snapshot ? null : Math.max(1, Math.round(project.starGrowth30d * 0.35)),
     growth_30d: project.starGrowth30d,
     updated_days_ago: project.updatedDaysAgo,
-    updated_at_github: isoDaysAgo(project.updatedDaysAgo),
+    updated_at_github: project.updatedAt ?? isoDaysAgo(project.updatedDaysAgo),
     category: analysis.category,
     confidence: Number(analysis.confidence.toFixed(2)),
     insight: score.insight,
@@ -187,7 +188,7 @@ function buildProject(project, watchlist = new Set()) {
     signals: analysis.reasons,
     commercial_signals: analysis.commercialSignals,
     risks: analysis.risks,
-    readme_excerpt: [
+    readme_excerpt: snapshot ? "" : [
       `# ${project.name}`,
       project.description,
       `Topicos: ${project.topics.join(", ")}`,
@@ -246,12 +247,16 @@ function matchesProject(project, filters = {}) {
  * @returns {ProjectListResponse}
  */
 export function listProjects(filters = {}, watchlist = new Set()) {
-  const page = Math.max(1, Number(filters.page) || 1);
-  const pageSize = Math.min(50, Math.max(1, Number(filters.page_size) || 20));
   const allProjects = sampleProjects
     .map((project) => buildProject(project, watchlist))
     .filter(Boolean);
 
+  return filterProjects(allProjects, filters, SAMPLE_FRESHNESS);
+}
+
+export function filterProjects(allProjects, filters, freshness) {
+  const page = Math.max(1, Number(filters.page) || 1);
+  const pageSize = Math.min(50, Math.max(1, Number(filters.page_size) || 20));
   const items = allProjects
     .filter((project) => matchesProject(project, filters))
     .sort((left, right) => {
@@ -261,7 +266,7 @@ export function listProjects(filters = {}, watchlist = new Set()) {
         case "stars":
           return right.stars_count - left.stars_count;
         case "recent":
-          return left.updated_days_ago - right.updated_days_ago;
+          return right.updated_at_github.localeCompare(left.updated_at_github);
         case "score":
         default:
           return right.metrics.score - left.metrics.score;
@@ -287,7 +292,7 @@ export function listProjects(filters = {}, watchlist = new Set()) {
     page,
     page_size: pageSize,
     total: items.length,
-    freshness: SAMPLE_FRESHNESS,
+    freshness,
     available_filters: {
       categories: sortFilterValues(allProjects.map((project) => project.category)),
       insights: sortFilterValues(
@@ -295,7 +300,7 @@ export function listProjects(filters = {}, watchlist = new Set()) {
           .filter((project) => matchesProject(project, { ...filters, insight: "all" }))
           .map((project) => project.insight)
       ),
-      languages: sortFilterValues(projectsForLanguageOptions.map((project) => project.language)),
+      languages: sortFilterValues(projectsForLanguageOptions.map((project) => project.language).filter(Boolean)),
       language_counts: languageCounts,
     },
   };

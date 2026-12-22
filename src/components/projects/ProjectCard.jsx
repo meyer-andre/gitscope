@@ -1,3 +1,4 @@
+import { portfolioMode } from "../../constants/dashboard.js";
 import { formatCompact } from "../../utils/formatters.js";
 import { useI18n } from "../../i18n/i18n.jsx";
 import { localizeCategory, localizeInsight } from "../../i18n/project-labels.js";
@@ -37,16 +38,22 @@ export function ProjectCard({ project, active, saved, onSelect }) {
         <span className="tag pill pill--metric">
           {t("projects.card.score", { score: project.metrics.score })}
         </span>
-        <span className="tag pill pill--metric">
-          {t("projects.card.growth", { growth: project.growth_30d })}
-        </span>
+        {!portfolioMode && (
+          <span className="tag pill pill--metric">
+            {t("projects.card.growth", { growth: project.growth_30d })}
+          </span>
+        )}
         <span className="tag pill pill--metric">
           {t("projects.card.stars", {
             count: formatCompact(project.stars_count, locale),
           })}
         </span>
         <span className="tag pill pill--metric">
-          {t("projects.card.updated", { days: project.updated_days_ago })}
+          {portfolioMode
+            ? t("portfolio.updated", {
+                date: new Date(project.updated_at_github).toLocaleDateString(locale, { timeZone: "UTC" }),
+              })
+            : t("projects.card.updated", { days: project.updated_days_ago })}
         </span>
       </div>
 

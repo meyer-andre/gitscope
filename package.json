@@ -18,6 +18,8 @@
     "sync:worker": "node scripts/sync-worker.js",
     "sync:worker:ai-broad": "node scripts/sync-worker.js --query-set=ai-broad",
     "build": "vite build",
+    "build:portfolio": "vite build --mode portfolio",
+    "collect:portfolio": "node scripts/collect-portfolio.mjs",
     "preview": "vite preview",
     "start:api": "node server/index.js"
   },

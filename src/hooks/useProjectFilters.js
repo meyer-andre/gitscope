@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "../i18n/i18n.jsx";
 import { localizeInsight } from "../i18n/project-labels.js";
 
+const defaultMinScore = import.meta.env.MODE === "portfolio" ? 0 : 55;
+
 const INITIAL_AVAILABLE_FILTERS = {
   categories: [],
   insights: [],
@@ -105,7 +107,7 @@ export function useProjectFilters(options = {}) {
     initialSelectedLanguages = [],
     initialInsight = "all",
     initialSortBy = "score",
-    initialMinScore = 55,
+    initialMinScore = defaultMinScore,
     initialPage = 1,
     initialPageSize = 20,
     initialShowOnlyWatchlist = false,
@@ -158,12 +160,12 @@ export function useProjectFilters(options = {}) {
       });
     }
 
-    if (minScore > 55) {
+    if (minScore > defaultMinScore) {
       items.push({
         key: "min-score",
         label: t("projects.filters.score"),
         value: `>= ${minScore}`,
-        onClear: () => setMinScore(55),
+        onClear: () => setMinScore(defaultMinScore),
       });
     }
 
@@ -230,7 +232,7 @@ export function useProjectFilters(options = {}) {
   const clearAdvancedFilters = useCallback(() => {
     setInsight("all");
     setSortBy("score");
-    setMinScore(55);
+    setMinScore(defaultMinScore);
     setSelectedLanguages([]);
     setShowOnlyWatchlist(false);
   }, []);

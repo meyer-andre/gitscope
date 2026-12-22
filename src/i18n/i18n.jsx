@@ -1,3 +1,5 @@
+import { portfolioMode } from "../constants/dashboard.js";
+import { portfolioCopy } from "./portfolio.js";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   defaultLocale,
@@ -43,9 +45,11 @@ export function useI18n() {
 }
 
 export function translate(locale, key, params = {}) {
-  const dictionary = dictionaries[normalizeLocale(locale)] || dictionaries[defaultLocale];
+  const language = normalizeLocale(locale);
+  const dictionary = dictionaries[language] || dictionaries[defaultLocale];
   const fallbackDictionary = dictionaries[defaultLocale];
-  const template = getNestedValue(dictionary, key) ?? getNestedValue(fallbackDictionary, key);
+  const demoText = portfolioMode ? portfolioCopy[language]?.[key] : undefined;
+  const template = demoText ?? getNestedValue(dictionary, key) ?? getNestedValue(fallbackDictionary, key);
 
   if (typeof template !== "string") {
     return key;

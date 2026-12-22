@@ -1,3 +1,4 @@
+import { portfolioMode } from "../../constants/dashboard.js";
 import { ActiveFilterChip } from "../filters/ActiveFilterChip.jsx";
 import { LanguageFilterPanel } from "../filters/LanguageFilterPanel.jsx";
 import { useI18n } from "../../i18n/i18n.jsx";
@@ -84,7 +85,7 @@ export function FilterSidebar({
             onChange={(event) => onSortChange(event.target.value)}
           >
             <option value="score">{t("projects.filters.sortScore")}</option>
-            <option value="growth">{t("projects.filters.sortGrowth")}</option>
+            {!portfolioMode && <option value="growth">{t("projects.filters.sortGrowth")}</option>}
             <option value="stars">{t("projects.filters.sortStars")}</option>
             <option value="recent">{t("projects.filters.sortRecent")}</option>
           </select>
@@ -97,7 +98,7 @@ export function FilterSidebar({
           <input
             id="score-range"
             type="range"
-            min="40"
+            min={portfolioMode ? 0 : 40}
             max="100"
             value={minScore}
             onChange={(event) => onMinScoreChange(Number(event.target.value))}

@@ -1,3 +1,4 @@
+export const portfolioMode = import.meta.env.MODE === "portfolio";
 export const pageSizeOptions = [10, 20, 50];
 
 export const insightRules = [

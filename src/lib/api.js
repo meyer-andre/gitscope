@@ -189,6 +189,9 @@ function getFallbackErrorMessage(path, status) {
  * @returns {Promise<ProjectListResponse>}
  */
 export function fetchProjects(filters) {
+  if (import.meta.env.MODE === "portfolio") {
+    return import("./portfolio-api.js").then((api) => api.fetchProjects(filters));
+  }
   const params = new URLSearchParams();
 
   Object.entries(filters).forEach(([key, value]) => {
@@ -212,16 +215,25 @@ export function fetchProjects(filters) {
  * @returns {Promise<ProjectRecord>}
  */
 export function fetchProject(projectId) {
+  if (import.meta.env.MODE === "portfolio") {
+    return import("./portfolio-api.js").then((api) => api.fetchProject(projectId));
+  }
   return request(`/api/projects/${projectId}`);
 }
 
 /** @returns {Promise<StatsResponse>} */
 export function fetchStats() {
+  if (import.meta.env.MODE === "portfolio") {
+    return import("./portfolio-api.js").then((api) => api.fetchStats());
+  }
   return request("/api/stats");
 }
 
 /** @returns {Promise<WatchlistResponse>} */
 export function fetchWatchlist() {
+  if (import.meta.env.MODE === "portfolio") {
+    return import("./portfolio-api.js").then((api) => api.fetchWatchlist());
+  }
   return request("/api/watchlist");
 }
 
@@ -230,6 +242,9 @@ export function fetchWatchlist() {
  * @returns {Promise<WatchlistResponse>}
  */
 export function addWatchlistItem(projectId) {
+  if (import.meta.env.MODE === "portfolio") {
+    return import("./portfolio-api.js").then((api) => api.addWatchlistItem(projectId));
+  }
   return request("/api/watchlist", {
     method: "POST",
     body: JSON.stringify({ project_id: projectId }),
@@ -241,6 +256,9 @@ export function addWatchlistItem(projectId) {
  * @returns {Promise<WatchlistResponse>}
  */
 export function removeWatchlistItem(projectId) {
+  if (import.meta.env.MODE === "portfolio") {
+    return import("./portfolio-api.js").then((api) => api.removeWatchlistItem(projectId));
+  }
   return request(`/api/watchlist/${projectId}`, {
     method: "DELETE",
   });

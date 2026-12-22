@@ -3,6 +3,13 @@ import { DashboardApp } from "./DashboardApp.jsx";
 import { useAuthSession } from "./hooks/useAuthSession.js";
 
 export default function App() {
+  if (import.meta.env.MODE === "portfolio") {
+    return <DashboardApp />;
+  }
+  return <AuthenticatedApp />;
+}
+
+function AuthenticatedApp() {
   const auth = useAuthSession();
 
   return (
