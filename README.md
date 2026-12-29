@@ -1,160 +1,124 @@
 # GitScope
 
-**An explainable GitHub radar for discovering promising AI projects before they become obvious.**
+[Explore the public demo](https://gitscope.codes/) · [Demo source](https://github.com/meyer-andre/gitscope/tree/feat/portfolio-demo) · [Full application](https://github.com/meyer-andre/gitscope/tree/main)
 
-[![CI](https://github.com/dev-andrewm/gitscope/actions/workflows/ci.yml/badge.svg)](https://github.com/dev-andrewm/gitscope/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/dev-andrewm/gitscope/actions/workflows/codeql.yml/badge.svg)](https://github.com/dev-andrewm/gitscope/actions/workflows/codeql.yml)
+[![CI](https://github.com/meyer-andre/gitscope/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/meyer-andre/gitscope/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/meyer-andre/gitscope/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/meyer-andre/gitscope/actions/workflows/codeql.yml)
 
-[Open GitScope](https://gitscope.codes)
+Which open-source AI projects are worth a closer look? GitScope uses GitHub repository data to compare popularity, recent activity and the evidence behind each project's ranking.
 
-GitScope collects AI-related repositories from GitHub, classifies them into practical categories, and ranks them using signals such as traction, activity, clarity, and commercial potential. The result is a searchable radar built for product discovery and technical market research rather than a raw GitHub search interface.
+**Try it in the demo.** Filter by Python, compare two repositories with different star counts and open their details. Look at the last update and the reasons behind each score. Save a favorite, then switch to the watchlist to find it again. The interface supports English, Portuguese and Spanish.
 
-## What GitScope Does
+## What the demo shows
 
-- Discovers repositories across AI agents, RAG, developer tools, infrastructure, and vertical applications.
-- Produces an explainable score with supporting signals, risks, and an actionable insight.
-- Provides search, category, language, score, sorting, and watchlist filters.
-- Persists a private watchlist for each authenticated user.
-- Uses passwordless access codes delivered by email.
-- Supports Portuguese, English, and Spanish.
-- Shows when the dataset was last synchronized and degrades gracefully when GitHub is unavailable.
+The December 22, 2026 snapshot contains **190 public repositories**. GitHub reported 17 distinct primary languages. Python accounts for 80 repositories, TypeScript for 28 and Jupyter Notebook for 22. Another 17 repositories have no recorded primary language.
+
+The [collection script](https://github.com/meyer-andre/gitscope/blob/feat/portfolio-demo/scripts/collect-portfolio.mjs) selects projects tagged `ai` or `llm` across three star ranges. It excludes forks and archived repositories and deduplicates by GitHub ID. The sample deliberately includes both large and lesser-known projects, so its language counts describe this collection only.
+
+| Feature | [Public demo](https://gitscope.codes/) | Full application |
+| --- | --- | --- |
+| Data | A dated JSON snapshot bundled with the site | GitHub API data stored in PostgreSQL |
+| Refresh | Manual collection and rebuild | Scheduled synchronization every six hours in the Render configuration |
+| Favorites | Stored in this browser, without signing in | Private watchlist linked to an account |
+| Access | Static site | Express API with email sign-in codes |
+| History | One observation per project | Daily snapshots support growth comparisons |
+
+Clearing site data removes local favorites. See the [demo guide](https://github.com/meyer-andre/gitscope/blob/feat/portfolio-demo/docs/PORTFOLIO.md) for the build and refresh procedure.
+
+## How the ranking works
+
+The [scoring logic](server/lib/repo-analyzer.js) uses four weighted signals. The weights are explicit design choices. The score helps prioritize a manual review, and a high score alone says little about code quality or future adoption.
+
+| Signal | Weight | Inputs |
+| --- | ---: | --- |
+| Traction | 30% | Stars and 30-day growth when available |
+| Activity | 25% | Days since the last update and open issue count |
+| Clarity | 20% | Classification confidence and supporting reasons |
+| Commercial potential | 25% | Commercial signals, classification confidence and growth |
+
+The demo has no historical star counts, so growth contributes no bonus. For example, a project can have many stars and still score poorly on activity if its last update was months ago.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  GitHub[GitHub API] --> Cron[Scheduled sync worker]
-  Cron --> Analysis[Validation, classification, and scoring]
-  Analysis --> Postgres[(PostgreSQL)]
-  Browser[React client] --> API[Express API]
-  API --> Cache[In-memory cache]
-  Cache --> Postgres
-  API --> Resend[Resend email]
+  GitHub[GitHub API] --> Sync[Scheduled collection]
+  Sync --> Analyze[Validate, classify and score]
+  Analyze --> DB[(PostgreSQL)]
+  UI[React client] --> API[Express API]
+  API --> Cache[Read cache]
+  Cache --> DB
+  API --> Email[Resend]
 ```
 
-User searches never call GitHub in real time. A background job collects and updates repositories every six hours, while the application serves search, filters, project details, and watchlists from cache and PostgreSQL. Existing database records remain available if a GitHub synchronization fails or reaches its rate limit threshold.
+The full application serves searches from its cache and database. If GitHub is temporarily unavailable, users can browse previously collected records. The static demo reuses the analysis and filtering logic in the browser.
 
-## Technology
+## Local development
 
-| Area | Stack |
-| --- | --- |
-| Frontend | React 19, Vite, CSS |
-| Backend | Node.js, Express 5 |
-| Database | PostgreSQL 16, `pg` |
-| Validation | Zod |
-| Authentication | Email OTP, hashed sessions, secure cookies |
-| Email | Resend |
-| Testing | Vitest, MSW, pg-mem |
-| Deployment | Render Blueprint, Web Service, Cron Job, PostgreSQL |
+Choose one setup. Both use Node.js 24 and npm. Run each command from the repository root after cloning.
 
-## Local Development
+### Static demo
 
-### Requirements
-
-- Node.js `20.19+` or `22.12+`
-- npm
-- Docker and Docker Compose
-
-### 1. Install dependencies
+The demo needs no database, account or API credentials.
 
 ```bash
-npm install
+git clone --branch feat/portfolio-demo --single-branch https://github.com/meyer-andre/gitscope.git gitscope-demo
+cd gitscope-demo
+npm ci --include=dev
+npm run build:portfolio
+npm run preview
 ```
 
-### 2. Start PostgreSQL
+Open the local URL printed by Vite. This build reads the committed snapshot and leaves it unchanged.
+
+### Full application
+
+Install Docker with Docker Compose for PostgreSQL 16. The React client uses Vite, and the Node.js API uses Express, Zod and the PostgreSQL driver `pg`.
 
 ```bash
+git clone https://github.com/meyer-andre/gitscope.git
+cd gitscope
+npm ci
+cp .env.example .env
 docker compose up -d
 ```
 
-### 3. Configure the environment
-
-Create a local `.env` file. It is ignored by Git.
-
-```dotenv
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gitscope
-AUTH_SECRET=replace-with-a-long-random-value
-APP_ORIGIN=http://localhost:5173
-
-# Required only for GitHub synchronization
-GITHUB_TOKEN=
-
-# Optional locally; without these, login codes are written to the API console
-RESEND_API_KEY=
-AUTH_EMAIL_FROM=
-```
-
-Never commit real credentials. Production secrets must be configured through the hosting provider.
-
-### 4. Prepare the database
+Use the local database settings in `.env.example`. Set `AUTH_SECRET` in `.env` to a unique random value and `APP_ORIGIN` to `http://localhost:5173`. Keep credentials out of version control. Once PostgreSQL is ready, load the sample data and start the API.
 
 ```bash
 npm run db:migrate
 npm run db:seed:sample
-```
-
-The sample seed is optional, but it provides a useful local dataset without consuming GitHub API requests.
-
-### 5. Start the application
-
-Run the API and frontend in separate terminals:
-
-```bash
 npm run dev:api
 ```
 
-```bash
-npm run dev
-```
+In another terminal, run `npm run dev` from the same directory and open [localhost:5173](http://localhost:5173). Vite forwards API requests to port 3001. In local development, when email delivery is unconfigured, sign-in codes appear in the API terminal.
 
-Open `http://localhost:5173`. In local development, when Resend is not configured, the temporary login code appears in the API terminal.
+### GitHub synchronization
 
-## GitHub Synchronization
-
-Set `GITHUB_TOKEN` and run:
-
-```bash
-npm run sync:github:ai-broad
-```
-
-The sync is idempotent: repository data and daily snapshots are inserted or updated through database conflict handling. Incoming GitHub payloads are validated before persistence, and the client applies retries, exponential backoff, and rate-limit protection.
-
-For a non-persistent validation run:
+The sample data works without a GitHub token. To collect fresh data for the full application, set `GITHUB_TOKEN` in your local environment. Preview the collection with a dry run before writing to PostgreSQL.
 
 ```bash
 npm run sync:github:ai-broad -- --dry-run
+npm run sync:github:ai-broad
 ```
 
-## Quality Checks
+Repeated imports update existing repository records and daily snapshots. The collector validates API responses and handles rate limits and retries.
+
+## Quality checks
 
 ```bash
-npm test -- --run
+npm test
 npm run build
 ```
 
-Tests cover mapping and validation, synchronization idempotency, authentication, protected routes, persistent quotas, retention, watchlists, filtering, caching, internationalization, and responsive layout contracts. Real GitHub requests are not allowed in the test suite.
-
-## Contributing
-
-Contributions are welcome through focused issues and pull requests. Read the [contribution guide](./CONTRIBUTING.md), [Code of Conduct](./CODE_OF_CONDUCT.md), and [security policy](./SECURITY.md) before participating.
+The Vitest suite covers data mapping, repeat imports, filtering, authentication, watchlists, quotas and localization. Tests use mocked GitHub responses. On the demo branch, also run `npm run build:portfolio` to verify the static build.
 
 ## Deployment
 
-The repository includes a [`render.yaml`](./render.yaml) Blueprint that provisions:
+The [Render Blueprint](render.yaml) provisions paid resources for the full application, including a web service, a PostgreSQL database and a scheduled job. Configure production credentials through the hosting provider. For the static demo, deploy only the `dist/` directory produced by `npm run build:portfolio`.
 
-- the React and Express web service;
-- the PostgreSQL database;
-- database migrations before deployment;
-- the scheduled GitHub synchronization job.
+[Operations](docs/OPERATIONS.md) · [Launch checklist](docs/LAUNCH_CHECKLIST.md) · [Security baseline](docs/SECURITY_BASELINE.md) · [Privacy](PRIVACY.md)
 
-Secrets such as `GITHUB_TOKEN`, `RESEND_API_KEY`, and `AUTH_EMAIL_FROM` must be entered directly in Render and are never stored in the Blueprint.
+## Contributing and license
 
-The [privacy notice](./PRIVACY.md), [security baseline](./docs/SECURITY_BASELINE.md), [production runbook](./docs/OPERATIONS.md), and [launch checklist](./docs/LAUNCH_CHECKLIST.md) define the current public-operation controls and remaining human verification.
-
-## License
-
-GitScope is available under the [MIT License](./LICENSE).
-
-## Current Status
-
-GitScope is an active product under development. The public application is functional, but scoring rules, repository coverage, quotas, and operational controls will continue to evolve.
+Read the [contribution guide](CONTRIBUTING.md), [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md). GitScope is available under the [MIT License](LICENSE).
